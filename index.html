@@ -1,0 +1,325 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Plus, 
+  Trash2, 
+  CheckCircle, 
+  Calendar, 
+  Clock, 
+  BookOpen,
+  Bell,
+  BellOff
+} from 'lucide-react';
+
+// Komponen Anjing Kartun Putih (SVG) - Untuk ikon dekoratif di dalam aplikasi
+const WhiteDog = ({ className }) => (
+  <svg viewBox="0 0 100 100" className={className} xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="25" cy="40" rx="10" ry="20" fill="#333" transform="rotate(-20 25 40)" />
+    <ellipse cx="75" cy="40" rx="10" ry="20" fill="#333" transform="rotate(20 75 40)" />
+    <circle cx="50" cy="55" r="35" fill="#FFFFFF" stroke="#FCE7F3" strokeWidth="1" />
+    <circle cx="40" cy="50" r="4" fill="#1a1a1a" />
+    <circle cx="60" cy="50" r="4" fill="#1a1a1a" />
+    <path d="M45 60 Q50 65 55 60" fill="none" stroke="#333" strokeWidth="2" />
+    <circle cx="50" cy="58" r="3" fill="#333" />
+    <circle cx="30" cy="62" r="6" fill="#FFC2D1" opacity="0.8" />
+    <circle cx="70" cy="62" r="6" fill="#FFC2D1" opacity="0.8" />
+    <rect x="48" y="62" width="4" height="6" rx="2" fill="#FF85A1" />
+  </svg>
+);
+
+export default function App() {
+  const [todos, setTodos] = useState([]);
+  const [inputValue, setInputValue] = useState('');
+  const [inputDate, setInputDate] = useState('');
+  const [inputCategory, setInputCategory] = useState('PR');
+  const [filter, setFilter] = useState('all');
+  const [notificationPermission, setNotificationPermission] = useState('default');
+
+  useEffect(() => {
+    if ("Notification" in window) {
+      setNotificationPermission(Notification.permission);
+    }
+  }, []);
+
+  const requestNotificationPermission = async () => {
+    if (!("Notification" in window)) return;
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    if (permission === "granted") {
+      sendNotification("Notifikasi Aktif!", "Kamu akan menerima pengingat tugas di sini. ✨");
+    }
+  };
+
+  const sendNotification = (title, body) => {
+    if (notificationPermission === "granted") {
+      new Notification(title, {
+        body: body,
+        icon: "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+      });
+    }
+  };
+
+  const formatDateIndonesia = (dateString) => {
+    if (!dateString) return "";
+    const date = new Date(dateString);
+    const bulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    return `${date.getDate()} ${bulan[date.getMonth()]} ${date.getFullYear()}`;
+  };
+
+  const addTodo = (e) => {
+    e.preventDefault();
+    if (inputValue.trim() === '' || inputDate === '') return;
+
+    const newTodo = {
+      id: Date.now(),
+      text: inputValue,
+      date: inputDate,
+      category: inputCategory,
+      status: 'todo',
+      createdAt: new Date().toLocaleTimeString('id-ID'),
+    };
+
+    setTodos([newTodo, ...todos]);
+    sendNotification("Tugas Baru Ditambahkan", `Jangan lupa kerjakan: ${inputValue}`);
+    setInputValue('');
+    setInputDate('');
+  };
+
+  const updateStatus = (id, newStatus) => {
+    setTodos(todos.map(todo => 
+      todo.id === id ? { ...todo, status: newStatus } : todo
+    ));
+    if (newStatus === 'done') {
+      sendNotification("Kerja Bagus!", "Satu tugas lagi telah diselesaikan. ✨");
+    }
+  };
+
+  const deleteTodo = (id) => {
+    setTodos(todos.filter((todo) => todo.id !== id));
+  };
+
+  const getReminderStatus = (dueDate, status) => {
+    if (status === 'done') return null;
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const target = new Date(dueDate);
+    target.setHours(0,0,0,0);
+    const diffTime = target - today;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) return { label: 'Terlambat!', color: 'text-red-500' };
+    if (diffDays === 0) return { label: 'Hari ini!', color: 'text-rose-600 font-black' };
+    if (diffDays <= 3) return { label: `Deadline ${diffDays} hari lagi!`, color: 'text-orange-500' };
+    return null;
+  };
+
+  const filteredTodos = todos.filter((todo) => {
+    if (filter === 'active') return todo.status !== 'done';
+    if (filter === 'completed') return todo.status === 'done';
+    return true;
+  });
+
+  const completedCount = todos.filter((t) => t.status === 'done').length;
+  const progress = todos.length > 0 ? Math.round((completedCount / todos.length) * 100) : 0;
+
+  return (
+    <div className="min-h-screen bg-[#FFF0F3] py-4 md:py-10 px-4 font-sans text-slate-700 flex items-center justify-center">
+      
+      {/* APP CONTAINER - Fully Responsive width and height */}
+      <div className="w-full max-w-lg bg-white rounded-[2rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden border border-pink-100 flex flex-col h-[90vh] md:h-[800px] relative z-10 transition-all duration-300">
+        
+        {/* Header */}
+        <div className="p-6 md:p-10 bg-[#FFC2D1] text-[#9D4452] shrink-0 relative overflow-hidden">
+          <div className="flex items-center justify-between mb-6 relative z-10">
+            <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
+              <BookOpen className="w-8 h-8" />
+              Tugas
+            </h1>
+            
+            <button 
+              onClick={requestNotificationPermission}
+              className={`p-3 rounded-full transition-all ${notificationPermission === 'granted' ? 'bg-green-100 text-green-600' : 'bg-white/50 text-pink-600 animate-pulse'}`}
+            >
+              {notificationPermission === 'granted' ? <Bell size={20} /> : <BellOff size={20} />}
+            </button>
+          </div>
+          
+          <div className="w-full bg-white/30 h-3 rounded-full overflow-hidden mb-2">
+            <div 
+              className="bg-[#FF85A1] h-full transition-all duration-700 ease-out"
+              style={{ width: `${progress}%` }}
+            ></div>
+          </div>
+          <div className="flex justify-between items-center">
+            <p className="text-xs md:text-sm font-medium opacity-80">
+              {completedCount}/{todos.length} Selesai
+            </p>
+            <p className="text-xs md:text-sm font-black">
+              {progress}%
+            </p>
+          </div>
+        </div>
+
+        {/* Form Input */}
+        <div className="p-5 md:p-8 border-b border-pink-50 bg-[#FFF9FA] shrink-0">
+          <form onSubmit={addTodo} className="space-y-4">
+            <input
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder="Tugas baru apa hari ini? 🐶"
+              className="w-full px-5 py-3 text-base rounded-2xl border border-pink-100 focus:outline-none focus:ring-2 focus:ring-[#FF85A1] bg-white transition-all shadow-sm"
+            />
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <input
+                type="date"
+                value={inputDate}
+                onChange={(e) => setInputDate(e.target.value)}
+                className="w-full px-4 py-3 rounded-2xl border border-pink-100 focus:outline-none focus:ring-2 focus:ring-[#FF85A1] bg-white text-slate-500 shadow-sm"
+              />
+              <div className="flex gap-2">
+                <select 
+                  value={inputCategory}
+                  onChange={(e) => setInputCategory(e.target.value)}
+                  className="flex-1 px-4 py-3 rounded-2xl border border-pink-100 focus:outline-none focus:ring-2 focus:ring-[#FF85A1] bg-white text-slate-500 shadow-sm"
+                >
+                  <option value="PR">📓 PR</option>
+                  <option value="Pekerjaan">💼 Kerja</option>
+                  <option value="Ulangan">📝 Ujian</option>
+                  <option value="Pribadi">🌸 Pribadi</option>
+                </select>
+                <button
+                  type="submit"
+                  className="bg-[#FF85A1] hover:bg-[#FF7597] text-white px-6 py-3 rounded-2xl transition-all shadow-lg active:scale-95 flex items-center justify-center"
+                >
+                  <Plus size={24} />
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        {/* Tab Filter */}
+        <div className="flex justify-around p-3 bg-white text-xs md:text-sm font-bold text-slate-400 border-b border-pink-50">
+          {['all', 'active', 'completed'].map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-6 py-2.5 rounded-full transition-all ${
+                filter === f ? 'bg-[#FFE5EC] text-[#FF85A1]' : 'hover:text-pink-300'
+              }`}
+            >
+              {f === 'all' ? 'Semua' : f === 'active' ? 'Belum' : 'Selesai'}
+            </button>
+          ))}
+        </div>
+
+        {/* List Tugas - Scrollable Area */}
+        <div className="flex-1 overflow-y-auto p-5 md:p-8 space-y-6 bg-white custom-scrollbar">
+          {filteredTodos.length === 0 ? (
+            <div className="text-center py-16 opacity-30">
+               <WhiteDog className="w-32 h-32 mx-auto mb-4" />
+              <p className="italic text-base">Belum ada tugas nih...</p>
+            </div>
+          ) : (
+            filteredTodos.map((todo) => {
+              const reminder = getReminderStatus(todo.date, todo.status);
+              
+              return (
+                <div
+                  key={todo.id}
+                  className={`group relative p-5 md:p-6 rounded-3xl border transition-all duration-300 ${
+                    todo.status === 'done' 
+                      ? 'bg-slate-50 border-slate-100 opacity-60 scale-[0.98]' 
+                      : 'bg-white border-pink-100 hover:border-[#FFC2D1] hover:shadow-md'
+                  }`}
+                >
+                  <div className="flex justify-between items-start mb-3">
+                    <span className={`text-[10px] md:text-xs px-3 py-1 rounded-full font-black uppercase tracking-wider ${
+                      todo.category === 'PR' ? 'bg-blue-100 text-blue-500' :
+                      todo.category === 'Ulangan' ? 'bg-purple-100 text-purple-500' : 
+                      todo.category === 'Pribadi' ? 'bg-pink-100 text-[#FF85A1]' : 'bg-orange-100 text-orange-500'
+                    }`}>
+                      {todo.category}
+                    </span>
+                    <button 
+                      onClick={() => deleteTodo(todo.id)} 
+                      className="text-slate-300 hover:text-red-400 transition-colors p-1"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="flex-1">
+                      <h3 className={`text-base md:text-lg font-bold leading-tight ${todo.status === 'done' ? 'line-through text-slate-400' : 'text-slate-700'}`}>
+                        {todo.text}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar size={14} className="text-pink-300" />
+                          <span className="text-xs text-slate-400 font-medium">{formatDateIndonesia(todo.date)}</span>
+                        </div>
+                        {reminder && (
+                          <div className={`text-xs font-black flex items-center gap-1 ${reminder.color} animate-pulse`}>
+                            <Clock size={14} /> {reminder.label}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-4 border-t border-pink-50 flex gap-3">
+                    <button
+                      onClick={() => updateStatus(todo.id, 'done')}
+                      className={`flex-[2] py-3 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                        todo.status === 'done' ? 'bg-green-100 text-green-600' : 'bg-pink-100 text-[#FF85A1] hover:bg-[#FF85A1] hover:text-white'
+                      }`}
+                    >
+                      <CheckCircle size={16} className="inline mr-2" /> SELESAI
+                    </button>
+                    {todo.status !== 'done' && (
+                      <button
+                        onClick={() => updateStatus(todo.id, todo.status === 'half' ? 'todo' : 'half')}
+                        className={`flex-1 py-3 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                          todo.status === 'half' ? 'bg-yellow-100 text-yellow-600' : 'bg-blue-50 text-blue-400 hover:bg-blue-100'
+                        }`}
+                      >
+                        {todo.status === 'half' ? 'STUCK' : '50%'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="p-5 bg-[#FFF9FA] text-[10px] md:text-xs text-center text-pink-300 font-black uppercase tracking-[3px] relative shrink-0">
+          Stay Productive & Stay Cute ✨
+          <div className="absolute right-6 bottom-3 opacity-30 hidden sm:block">
+             <WhiteDog className="w-12 h-12" />
+          </div>
+        </div>
+      </div>
+
+      {/* Style for scrollbar hiding/styling */}
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: #FFE5EC;
+          border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: #FFC2D1;
+        }
+      `}</style>
+    </div>
+  );
+}
